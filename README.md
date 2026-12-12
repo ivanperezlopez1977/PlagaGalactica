@@ -9,7 +9,14 @@
 ![Windows](https://img.shields.io/badge/Windows-MSYS2-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-GCC-FCC624?style=for-the-badge&logo=linux&logoColor=black)
 ![Licencia](https://img.shields.io/badge/licencia-GPLv3-green?style=for-the-badge)
-![Estado](https://img.shields.io/badge/estado-en%20desarrollo-orange?style=for-the-badge)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/captura.png" alt="Partida en curso en el nivel 3, con dos marcianos estallando" width="270"><br><sub>🎮 Partida en curso</sub></td>
+    <td align="center"><img src="docs/nivel.png" alt="Pantalla de nivel superado" width="270"><br><sub>⭐ Nivel superado</sub></td>
+    <td align="center"><img src="docs/gameover.png" alt="Pantalla de Game Over con la nave estallando" width="270"><br><sub>💀 Game Over</sub></td>
+  </tr>
+</table>
 
 </div>
 
@@ -34,14 +41,22 @@ Proyecto de aprendizaje en el que se construye, paso a paso, un juego de naves d
 
 Es el siguiente paso después de [Arkanoid en C](https://github.com/ivanperezlopez1977/Arkanoid), y sigue la misma forma de trabajar: todo el estado del juego en un `struct Partida` y un bucle que separa la **lógica** del **dibujo**.
 
-> [!NOTE]
-> El juego está **en desarrollo**. De momento se puede mover la nave y disparar; los enemigos, la puntuación y las vidas llegarán en los próximos pasos (consulta la [hoja de ruta](#️-hoja-de-ruta)).
-
 ### ✨ Características
 
 - 🚀 Nave controlada con el teclado y limitada a la pantalla
-- 🔴 **Disparos** que suben desde el centro de la nave
-- 🔁 Hasta **10 disparos** en pantalla a la vez, que se reutilizan al salir por arriba
+- 🔴 **Disparos** que suben desde el centro de la nave (hasta 10 a la vez)
+- 👾 **Formación de marcianos** animados que se mueve de lado a lado y baja al tocar un borde
+- ⚡ La formación **acelera** a medida que la diezmas, y cada nivel empieza más rápido
+- 💣 Los marcianos **sueltan bombas**, y cada nivel con más frecuencia
+- 🎨 **3 tipos de marciano**: verdes (10 puntos), dorados (20) y magentas (30)
+- 🧱 **3 niveles** con distintas formaciones
+- 💥 **Explosiones de partículas** al destruir un marciano o al recibir un impacto
+- 🛡️ Tras un impacto, la nave **parpadea** y es invulnerable durante 2 segundos
+- ❤️ **3 vidas**; si los marcianos llegan abajo, se acaba la partida
+- 🔊 **Efectos de sonido** generados por código, sin archivos de audio
+- 🌌 Fondo de **estrellas** en movimiento
+- 🏆 Pantallas de **NIVEL SUPERADO**, **VICTORIA** y **GAME OVER**
+- 🔁 **Volver a jugar** con <kbd>Enter</kbd> sin cerrar el juego
 - ⏱️ 60 FPS en una ventana de 800 × 600
 
 ---
@@ -53,7 +68,10 @@ Es el siguiente paso después de [Arkanoid en C](https://github.com/ivanperezlop
 | <kbd>←</kbd> | Mover la nave a la izquierda |
 | <kbd>→</kbd> | Mover la nave a la derecha |
 | <kbd>Espacio</kbd> | Disparar |
+| <kbd>Enter</kbd> | Pasar al siguiente nivel o volver a jugar |
 | <kbd>Esc</kbd> | Salir del juego |
+
+**Objetivo:** acaba con las 3 oleadas de marcianos antes de que te alcancen 3 bombas o de que la formación llegue hasta tu nave.
 
 ---
 
@@ -224,6 +242,7 @@ gcc -Wall -Wextra main.c -o plaga -lraylib -lm
 PlagaGalactica/
 ├── main.c           # Todo el juego
 ├── Makefile         # Compilar con make
+├── docs/            # Capturas para este README
 ├── LICENSE
 └── README.md
 ```
@@ -232,39 +251,60 @@ PlagaGalactica/
 
 | Tipo | Qué guarda |
 |------|------------|
-| `Disparo` | Posición del disparo y si está `activo` (en pantalla) o libre |
-| `Partida` | Todo el estado de una partida: posición de la nave y sus disparos |
+| `Estado` | `JUGANDO`, `NIVEL_SUPERADO`, `GAME_OVER` o `VICTORIA` |
+| `Enemigo` | Posición, si está `activo` y su `tipo` (1, 2 o 3) |
+| `Disparo` | Posición y si está `activo`. Sirve tanto para los disparos de la nave como para las bombas |
+| `Particula` | Un trocito de explosión: posición, velocidad, color y los fotogramas de `vida` que le quedan |
+| `Estrella` | Posición y velocidad de una estrella del fondo |
+| `Partida` | Todo el estado de una partida: nave, disparos, enemigos, bombas, partículas, estrellas, nivel, vidas y puntos |
+| `Sonidos` | Los efectos de sonido del juego |
 
 ### Funciones
 
 | Función | Qué hace |
 |---------|----------|
-| `nuevaPartida(...)` | Prepara una partida desde cero: nave centrada y ningún disparo activo |
-| `actualizarJuego(...)` | Toda la lógica de un fotograma: mover la nave, disparar y mover los disparos |
+| `crearSonido(...)` | Genera un pitido de onda cuadrada cuyo tono sube o baja |
+| `crearRuido(...)` | Genera el ruido de una explosión |
+| `cargarSonidos()` / `descargarSonidos(...)` | Crean y liberan todos los efectos |
+| `crearExplosion(...)` / `moverParticulas(...)` | Lanzan las partículas de una explosión y las mueven |
+| `crearEstrellas(...)` / `moverEstrellas(...)` | Colocan y desplazan el fondo de estrellas |
+| `moverNave(...)` / `disparar(...)` / `moverDisparos(...)` | Controlan la nave y sus disparos |
+| `crearOleada(...)` | Coloca la formación según el dibujo del nivel |
+| `moverEnemigos(...)` | Mueve la formación de lado a lado y la hace bajar en los bordes |
+| `soltarBombas(...)` / `moverBombas(...)` | Hacen que los marcianos disparen y mueven sus bombas |
+| `comprobarColisiones(...)` | Disparo contra marciano: lo destruye, suma puntos y lo hace explotar |
+| `comprobarImpactos(...)` | Bomba contra nave: llama a `destruirNave` |
+| `comprobarInvasion(...)` | Si un marciano llega a la altura de la nave, se acaba la partida |
+| `destruirNave(...)` | Explosión de la nave, vida perdida e invulnerabilidad |
+| `empezarNivel(...)` / `nuevaPartida(...)` | Preparan un nivel o una partida desde cero |
+| `actualizarJuego(...)` | Toda la lógica de un fotograma mientras se juega |
 | `dibujarJuego(...)` | Dibuja la pantalla completa |
 
 ### El bucle de juego
 
-Cada vuelta del `while` es un fotograma y tiene dos fases:
+Cada vuelta del `while` es un fotograma:
 
 ```mermaid
 flowchart LR
     A[Inicio] --> B{¿Cerrar ventana?}
-    B -- No --> C[1. Lógica<br>nave · disparos]
-    C --> D[2. Dibujo<br>nave · disparos]
-    D --> B
+    B -- No --> S[Estrellas y<br>partículas]
+    S --> C{¿estado?}
+    C -- JUGANDO --> D[Lógica<br>nave · disparos · bombas<br>enemigos · colisiones]
+    C -- otro --> G[¿ENTER?<br>siguiente nivel<br>o nueva partida]
+    D --> E[Dibujo<br>estrellas · nave · enemigos<br>partículas · marcador · mensaje]
+    G --> E
+    E --> B
     B -- Sí --> F[Fin]
 ```
 
-1. **Lógica** (`actualizarJuego`): lee el teclado, mueve la nave sin dejar que se salga de la ventana, crea un disparo nuevo si se pulsa <kbd>Espacio</kbd> y hace subir los que ya están en pantalla.
-2. **Dibujo** (`dibujarJuego`): borra la pantalla y dibuja la nave y los disparos activos.
+Las estrellas y las partículas se mueven **siempre**, aunque el juego esté parado en un mensaje: así la explosión de la nave se ve completa en la pantalla de *game over*.
 
-### Los disparos: un *pool* de tamaño fijo
+### Los *pools*: arrays de tamaño fijo
 
-En vez de crear y destruir disparos con memoria dinámica (`malloc` / `free`), la partida tiene un **array fijo** de `MAX_DISPAROS` y cada uno lleva una marca `activo`:
+En vez de crear y destruir objetos con memoria dinámica (`malloc` / `free`), la partida tiene **arrays fijos** de disparos, bombas y partículas, y cada elemento sabe si está en uso (`activo`, o `vida > 0` en las partículas):
 
-- Al pulsar <kbd>Espacio</kbd> se busca el **primer disparo libre**, se activa y se coloca en el centro de la nave. Si están todos ocupados, no se dispara.
-- En cada fotograma, los disparos activos suben `DISPARO_VEL` píxeles. Cuando salen por arriba se marcan como libres y quedan listos para reutilizarse.
+- Para crear uno se busca el **primer elemento libre** y se rellena. Si están todos ocupados, simplemente no se crea.
+- Cuando sale de la pantalla (o se le acaba la vida) se marca como libre y queda listo para reutilizarse.
 
 ```c
 for (int i = 0; i < MAX_DISPAROS; i++)
@@ -273,13 +313,67 @@ for (int i = 0; i < MAX_DISPAROS; i++)
     {
         p->disparos[i].activo = true;
         p->disparos[i].x = p->naveX + NAVE_ANCHO / 2;
-        p->disparos[i].y = NAVE_Y;
+        p->disparos[i].y = p->naveY;
+        PlaySound(s->disparo);
         break;   /* solo un disparo por pulsación */
     }
 }
 ```
 
 Es una técnica muy habitual en videojuegos: es sencilla, rápida y no hay riesgo de olvidarse de liberar memoria.
+
+### La formación de marcianos
+
+Todos los marcianos se mueven a la vez en la misma dirección (`direccion`: 1 a la derecha, -1 a la izquierda). Si **cualquiera** de ellos toca un borde, toda la formación cambia de sentido y baja `BAJADA` píxeles.
+
+La velocidad crece con el nivel y con los marcianos que ya has destruido:
+
+```c
+float muertos = 1.0f - (float)vivos / p->totalEnemigos;   /* 0 al empezar, casi 1 al final */
+float vel = ENEMIGO_VEL + p->nivel * VEL_POR_NIVEL + VEL_EXTRA * muertos;
+```
+
+Los marcianos alternan entre dos dibujos cada `CAMBIO_SPRITE` fotogramas, así que parece que mueven las patas.
+
+### Explosiones
+
+`crearExplosion` lanza un puñado de partículas desde el centro de lo que ha estallado, cada una en una **dirección al azar** y con una rapidez al azar. El ángulo se convierte en velocidad con trigonometría:
+
+```c
+float angulo  = GetRandomValue(0, 359) * DEG2RAD;
+float rapidez = GetRandomValue(5, 40) / 10.0f;
+pt->velX = cosf(angulo) * rapidez;
+pt->velY = sinf(angulo) * rapidez;
+```
+
+En cada fotograma las partículas frenan un poco (se multiplica su velocidad por 0,96) y se vuelven más transparentes a medida que se les acaba la `vida`. Las de los marcianos son de su color, con algunas blancas; las de la nave mezclan azul, naranja y blanco.
+
+### Niveles
+
+Cada nivel es un «dibujo» de texto en el array `NIVELES`, así que añadir uno nuevo es tan fácil como escribir otras 4 líneas:
+
+```c
+{   /* Nivel 3: la nave nodriza */
+    "3.3333.3",
+    "33333333",
+    "22322322",
+    "22222222",
+},
+```
+
+| Carácter | Significado |
+|:--------:|-------------|
+| `1` | Marciano verde (10 puntos) |
+| `2` | Marciano dorado (20 puntos) |
+| `3` | Marciano magenta (30 puntos) |
+| `.` | Hueco |
+
+### Sonidos
+
+No hay archivos `.wav`: el juego rellena arrays con las **muestras** del sonido (44 100 por segundo) y se las pasa a raylib con `LoadSoundFromWave`.
+
+- `crearSonido` genera una **onda cuadrada** cuyo tono cambia durante el sonido: el «piu» del disparo baja, y la fanfarria de nivel superado sube.
+- `crearRuido` genera **ruido aleatorio** para las explosiones. Cada valor al azar se repite durante unas cuantas muestras, y cada vez durante más: el sonido empieza siseante y acaba en un retumbar grave.
 
 ### Parámetros ajustables
 
@@ -288,11 +382,22 @@ Las constantes al principio de `main.c` permiten cambiar el juego fácilmente:
 | Constante | Valor | Descripción |
 |-----------|:-----:|-------------|
 | `ANCHO` × `ALTO` | 800 × 600 | Tamaño de la ventana |
-| `NAVE_ANCHO` × `NAVE_ALTO` | 20 × 20 | Tamaño de la nave |
-| `NAVE_Y` | `ALTO - 40` | Altura a la que está la nave |
+| `NAVE_ANCHO` | 20 | Ancho de la nave (el alto se calcula para que sea un triángulo equilátero) |
 | `NAVE_VEL` | 8 | Velocidad de la nave (píxeles por fotograma) |
+| `INVULNERABLE` | 120 | Fotogramas de protección tras un impacto (2 s) |
 | `MAX_DISPAROS` | 10 | Disparos que puede haber en pantalla a la vez |
-| `DISPARO_VEL` | 8 | Velocidad de los disparos (píxeles por fotograma) |
+| `DISPARO_VEL` | 8 | Velocidad de los disparos |
+| `FILAS_ENEMIGOS` × `COLUMNAS_ENEMIGOS` | 4 × 8 | Tamaño máximo de la formación |
+| `ENEMIGO_VEL` | 1 | Velocidad lateral de la formación en el primer nivel |
+| `VEL_POR_NIVEL` | 0,4 | Velocidad extra con la que empieza cada nivel |
+| `VEL_EXTRA` | 2,5 | Lo que acelera la formación cuando quedan pocos marcianos |
+| `BAJADA` | 15 | Píxeles que baja la formación al tocar un borde |
+| `MAX_BOMBAS` | 20 | Bombas que puede haber en pantalla a la vez |
+| `BOMBA_VEL` | 4 | Velocidad de las bombas |
+| `PROB_BOMBA` | 700 | Cada marciano suelta una bomba, de media, una vez cada 700 fotogramas |
+| `PROB_POR_NIVEL` | 150 | Cuánto baja ese número en cada nivel (más bombas) |
+| `MAX_PARTICULAS` | 500 | Partículas de explosión a la vez |
+| `VIDAS_INICIALES` | 3 | Vidas al empezar la partida |
 
 ---
 
@@ -301,14 +406,15 @@ Las constantes al principio de `main.c` permiten cambiar el juego fácilmente:
 - [x] Ventana y bucle de juego
 - [x] Nave con movimiento y límites
 - [x] Disparos de la nave
-- [ ] Formación de enemigos que se mueve de lado a lado y va bajando
-- [ ] Destruir enemigos al alcanzarlos con un disparo
-- [ ] Disparos de los enemigos
-- [ ] Puntuación y vidas
-- [ ] Pantallas de victoria y *game over*
-- [ ] Volver a jugar sin cerrar el juego (con <kbd>Enter</kbd>)
-- [ ] Sonidos y varios niveles
-- [ ] Capturas para este README
+- [x] Formación de enemigos que se mueve de lado a lado y va bajando
+- [x] Destruir enemigos al alcanzarlos con un disparo
+- [x] Disparos de los enemigos
+- [x] Puntuación y vidas
+- [x] Pantallas de victoria y *game over*
+- [x] Volver a jugar sin cerrar el juego (con <kbd>Enter</kbd>)
+- [x] Sonidos y varios niveles
+- [x] Explosiones de partículas
+- [x] Capturas para este README
 
 ---
 
