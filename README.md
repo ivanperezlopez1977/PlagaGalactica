@@ -78,13 +78,13 @@ pacman -Syu
 
 Si la terminal se cierra sola durante la actualización, vuelve a abrirla y repite el comando hasta que diga que no hay nada que actualizar.
 
-### 3. Instalar GCC y raylib
+### 3. Instalar GCC, make y raylib
 
 ```bash
-pacman -S --needed mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-raylib
+pacman -S --needed mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-raylib make
 ```
 
-Pulsa <kbd>Enter</kbd> para aceptar todos los paquetes del grupo `toolchain`.
+Pulsa <kbd>Enter</kbd> para aceptar todos los paquetes del grupo `toolchain`. El grupo ya incluye `mingw32-make`, para usar desde PowerShell o CMD; el paquete `make` añade la orden `make` para la terminal UCRT64.
 
 ### 4. Comprobar la instalación
 
@@ -110,15 +110,15 @@ Ruta: **Inicio → «Editar las variables de entorno del sistema» → Variables
 
 ## 🐧 Instalación en Linux
 
-En Linux solo hacen falta **GCC** y **raylib** (versión 5 o posterior). Muchas distribuciones ya traen raylib en sus repositorios.
+En Linux solo hacen falta **GCC**, **make** y **raylib** (versión 5 o posterior). Muchas distribuciones ya traen raylib en sus repositorios.
 
 ### Opción A: desde el gestor de paquetes
 
 | Distribución | Comando |
 |--------------|---------|
 | Debian 14+ / Ubuntu recientes | `sudo apt install build-essential libraylib-dev` |
-| Fedora | `sudo dnf install gcc raylib-devel` |
-| Arch Linux / Manjaro | `sudo pacman -S gcc raylib` |
+| Fedora | `sudo dnf install gcc make raylib-devel` |
+| Arch Linux / Manjaro | `sudo pacman -S gcc make raylib` |
 
 > [!NOTE]
 > En versiones antiguas de Debian y Ubuntu el paquete `libraylib-dev` no existe o es demasiado viejo. En ese caso, usa la opción B.
@@ -166,14 +166,27 @@ git clone https://github.com/ivanperezlopez1977/PlagaGalactica.git
 cd PlagaGalactica
 ```
 
-### En Windows (terminal UCRT64, PowerShell o CMD)
+### Con make (recomendado)
+
+El `Makefile` detecta si estás en Windows o en Linux y usa las opciones adecuadas:
+
+| Orden | Qué hace |
+|-------|----------|
+| `make` | Compila el juego (solo si `main.c` ha cambiado) |
+| `make run` | Compila si hace falta y ejecuta el juego |
+| `make clean` | Borra el ejecutable |
+
+> [!TIP]
+> **Windows:** en la terminal UCRT64 usa `make`. Desde **PowerShell** o **CMD** la orden se llama `mingw32-make` (por ejemplo, `mingw32-make run`).
+
+### A mano, en Windows (terminal UCRT64, PowerShell o CMD)
 
 ```bash
 gcc -Wall -Wextra main.c -o plaga.exe -lraylib -lopengl32 -lgdi32 -lwinmm
 ./plaga.exe
 ```
 
-### En Linux
+### A mano, en Linux
 
 ```bash
 gcc -Wall -Wextra main.c -o plaga -lraylib -lm
@@ -210,6 +223,7 @@ gcc -Wall -Wextra main.c -o plaga -lraylib -lm
 ```
 PlagaGalactica/
 ├── main.c           # Todo el juego
+├── Makefile         # Compilar con make
 ├── LICENSE
 └── README.md
 ```
