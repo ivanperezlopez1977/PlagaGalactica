@@ -9,15 +9,14 @@
 
 #define NAVE_ANCHO 20
 #define NAVE_ALTO  (NAVE_ANCHO * 0.866f)   /* √3/2 ≈ 0.866 */
-#define NAVE_Y     (ALTO - 40)
 #define NAVE_VEL   8
 
 #define MAX_DISPAROS 10
 #define DISPARO_VEL  8
 
 #define MAX_ENEMIGOS  8
-#define ENEMIGO_ANCHO 30
-#define ENEMIGO_ALTO  20
+#define ENEMIGO_ANCHO (SPRITE_COLS * PIXEL)    /* 30 */
+#define ENEMIGO_ALTO  (SPRITE_FILAS * PIXEL)   /* 21 */
 #define ENEMIGO_VEL   2
 #define HUECO_ENEMIGOS 10
 #define ANCHO_FILA     (MAX_ENEMIGOS * ENEMIGO_ANCHO + (MAX_ENEMIGOS - 1) * HUECO_ENEMIGOS)
@@ -25,6 +24,23 @@
 
 #define MAX_BOMBAS 20
 #define BOMBA_VEL  4
+
+/* Sprite del marciano: cada 'X' es un pixel gordo de PIXEL x PIXEL */
+#define SPRITE_COLS  10
+#define SPRITE_FILAS 7
+#define PIXEL        3
+
+static const char *SPRITE_MARCIANO[SPRITE_FILAS] = {
+    "...XXXX...",
+    ".XXXXXXXX.",
+    "XX.XXXX.XX",
+    "XXXXXXXXXX",
+    "..XX..XX..",
+    ".XX.XX.XX.",
+    "XX......XX",
+};
+
+typedef enum { JUGANDO, GAME_OVER } Estado;
 
 typedef struct
 {
@@ -40,6 +56,7 @@ typedef struct
 
 typedef struct
 {
+    Estado estado;
     int naveX;
     int naveY;
     Disparo disparos[MAX_DISPAROS];
@@ -49,6 +66,19 @@ typedef struct
     int vidas;
     int puntuacion;
 } Partida;
+
+static void dibujarMarciano(float x, float y, Color color)
+{
+    for (int f = 0; f < SPRITE_FILAS; f++)
+    {
+        for (int c = 0; c < SPRITE_COLS; c++)
+        {
+            if (SPRITE_MARCIANO[f][c] == 'X')
+                DrawRectangle((int)x + c * PIXEL, (int)y + f * PIXEL,
+                              PIXEL, PIXEL, color);
+        }
+    }
+}
 
 static void moverNave(Partida *p)
 {
@@ -74,7 +104,7 @@ static void disparar(Partida *p)
             {
                 p->disparos[i].activo = true;
                 p->disparos[i].x = p->naveX + NAVE_ANCHO / 2;
-                p->disparos[i].y = NAVE_Y;
+                p->disparos[i].y = p->naveY;
                 break;
             }
         }
@@ -176,6 +206,9 @@ static void comprobarImpactos(Partida *p)
         {
             p->bombas[i].activo = false;
             p->vidas--;
+
+            if (p->vidas <= 0)
+                p->estado = GAME_OVER;
         }
     }
 }
@@ -266,7 +299,7 @@ void dibujarJuego(const Partida *p)
     {
         if (p->enemigos[i].activo)
         {
-            DrawRectangle((int)p->enemigos[i].x, (int)p->enemigos[i].y, ENEMIGO_ANCHO, ENEMIGO_ALTO, GREEN);
+            dibujarMarciano(p->enemigos[i].x, p->enemigos[i].y, GREEN);
         }
     }
 
@@ -274,11 +307,19 @@ void dibujarJuego(const Partida *p)
         p->nivel + 1, NUM_NIVELES, p->vidas, p->puntuacion),
         10, 10, 20, WHITE);
 
+    if (p->estado == GAME_OVER)
+    {
+        DrawText("GAME OVER", ANCHO / 2 - MeasureText("GAME OVER", 40) / 2, ALTO / 2 - 20, 40, RED);
+        DrawText("Pulsa ENTER para volver a jugar", ANCHO / 2 - MeasureText("Pulsa ENTER para volver a jugar", 20) / 2, ALTO / 2 + 20, 20, WHITE);
+    }
+
     EndDrawing();
 }
 
 void nuevaPartida(Partida *p)
 {
+    p->estado = JUGANDO;
+
     p->naveX = (ANCHO - NAVE_ANCHO) / 2;
     p->naveY = ALTO - NAVE_ALTO - 10;
 
@@ -313,7 +354,11 @@ int main(void)
 
     while (!WindowShouldClose())
     {
-        actualizarJuego(&partida);
+        if (partida.estado == JUGANDO)
+            actualizarJuego(&partida);
+        else if (IsKeyPressed(KEY_ENTER))
+            nuevaPartida(&partida);
+
         dibujarJuego(&partida);
     }
 
