@@ -5,7 +5,7 @@
 #define ALTO  600
 
 #define NAVE_ANCHO 20
-#define NAVE_ALTO  20
+#define NAVE_ALTO  (NAVE_ANCHO * 0.866f)   /* √3/2 ≈ 0.866 */
 #define NAVE_Y     (ALTO - 40)
 #define NAVE_VEL   8
 
@@ -42,7 +42,11 @@ void dibujarJuego(const Partida *p)
     BeginDrawing();
     ClearBackground(BLACK);
     
-    DrawRectangle(p->naveX, NAVE_Y, NAVE_ANCHO, NAVE_ALTO, SKYBLUE);
+    DrawTriangle(
+    (Vector2){ p->naveX + NAVE_ANCHO / 2.0f, NAVE_Y },             /* punta (arriba)      */
+    (Vector2){ p->naveX,                     NAVE_Y + NAVE_ALTO }, /* abajo a la izquierda */
+    (Vector2){ p->naveX + NAVE_ANCHO,        NAVE_Y + NAVE_ALTO }, /* abajo a la derecha   */
+    SKYBLUE);
 
     for (int i = 0; i < MAX_DISPAROS; i++)
     {
@@ -55,12 +59,22 @@ void dibujarJuego(const Partida *p)
     EndDrawing();
 }
 
-void actualizarJuego(Partida *p)
+static void moverNave(Partida *p)
 {
     if (IsKeyDown(KEY_LEFT))
         p->naveX -= NAVE_VEL;
     if (IsKeyDown(KEY_RIGHT))
         p->naveX += NAVE_VEL;
+
+    /* Evita que la nave se salga de la ventana */
+    if (p->naveX < 0)
+        p->naveX = 0;
+    if (p->naveX > ANCHO - NAVE_ANCHO)
+        p->naveX = ANCHO - NAVE_ANCHO;
+}
+
+static void disparar(Partida *p)
+{
     if (IsKeyPressed(KEY_SPACE))
     {
         for (int i = 0; i < MAX_DISPAROS; i++)
@@ -74,22 +88,28 @@ void actualizarJuego(Partida *p)
             }
         }
     }
+}
 
+static void moverDisparos(Partida *p)
+{
     for (int i = 0; i < MAX_DISPAROS; i++)
     {
         if (p->disparos[i].activo)
         {
             p->disparos[i].y -= DISPARO_VEL;
+
+            /* Desactiva el disparo si sale de la pantalla */
             if (p->disparos[i].y < 0)
                 p->disparos[i].activo = false;
         }
     }
+}
 
-    /* Evita que la nave se salga de la ventana */
-    if (p->naveX < 0)
-        p->naveX = 0;
-    if (p->naveX > ANCHO - NAVE_ANCHO)
-        p->naveX = ANCHO - NAVE_ANCHO;
+void actualizarJuego(Partida *p)
+{
+    moverNave(p);
+    disparar(p);
+    moverDisparos(p);
 }   
 
 int main(void)
