@@ -5,6 +5,8 @@
 #define ANCHO 800
 #define ALTO  600
 
+#define NUM_NIVELES 3
+
 #define NAVE_ANCHO 20
 #define NAVE_ALTO  (NAVE_ANCHO * 0.866f)   /* √3/2 ≈ 0.866 */
 #define NAVE_Y     (ALTO - 40)
@@ -20,6 +22,9 @@
 #define HUECO_ENEMIGOS 10
 #define ANCHO_FILA     (MAX_ENEMIGOS * ENEMIGO_ANCHO + (MAX_ENEMIGOS - 1) * HUECO_ENEMIGOS)
 #define MARGEN_FILA    ((ANCHO - ANCHO_FILA) / 2)
+
+#define MAX_BOMBAS 20
+#define BOMBA_VEL  4
 
 typedef struct
 {
@@ -38,6 +43,10 @@ typedef struct
     int naveX;
     Disparo disparos[MAX_DISPAROS];
     Enemigo enemigos[MAX_ENEMIGOS];
+    Disparo bombas[MAX_BOMBAS];
+    int nivel;
+    int vidas;
+    int puntuacion;
 } Partida;
 
 static void moverNave(Partida *p)
@@ -110,12 +119,56 @@ static void moverEnemigos(Partida *p)
     }
 }
 
+static void comprobarColisiones(Partida *p)
+{
+    for(int i = 0; i < MAX_DISPAROS; i++)
+    {
+        if (p->disparos[i].activo)
+        {
+            for (int j = 0; j < MAX_ENEMIGOS; j++)
+            {
+                if (p->enemigos[j].activo)
+                {
+                    /* Comprobación de colisión: si el disparo está dentro del rectángulo del enemigo */
+                    if (p->disparos[i].x >= p->enemigos[j].x &&
+                        p->disparos[i].x <= p->enemigos[j].x + ENEMIGO_ANCHO &&
+                        p->disparos[i].y >= p->enemigos[j].y &&
+                        p->disparos[i].y <= p->enemigos[j].y + ENEMIGO_ALTO)
+                    {
+                        /* Colisión detectada: desactiva el disparo y el enemigo */
+                        p->disparos[i].activo = false;
+                        p->enemigos[j].activo = false;
+                        p->puntuacion += 10; /* Incrementa la puntuación */
+                        break; /* Salir del bucle de enemigos, ya que el disparo ha sido destruido */
+                    }
+                }
+            }
+        }
+    }
+}
+
+static bool quedanEnemigos(const Partida *p)
+{
+    for (int i = 0; i < MAX_ENEMIGOS; i++)
+    {
+        if (p->enemigos[i].activo)
+            return true;    /* en cuanto encontramos uno, ya sabemos la respuesta */
+    }
+    return false;           /* hemos mirado todos y ninguno está activo */
+}
+
 static void actualizarJuego(Partida *p)
 {
     moverNave(p);
     disparar(p);
     moverDisparos(p);
     moverEnemigos(p);
+    comprobarColisiones(p);
+
+    if (!quedanEnemigos(p))
+    {
+        crearOleada(p); /* Si no quedan enemigos, crea una nueva oleada */
+    }
 }
 
 void dibujarJuego(const Partida *p)
@@ -145,6 +198,10 @@ void dibujarJuego(const Partida *p)
         }
     }
 
+    DrawText(TextFormat("Nivel: %d/%d   Vidas: %d   Puntos: %d",
+        p->nivel + 1, NUM_NIVELES, p->vidas, p->puntuacion),
+        10, 10, 20, WHITE);
+
     EndDrawing();
 }
 
@@ -158,6 +215,10 @@ void nuevaPartida(Partida *p)
         p->disparos[i].x = 0;
         p->disparos[i].y = 0;
     }
+
+    p->nivel = 0;
+    p->vidas = 3;   
+    p->puntuacion = 0;
 
     crearOleada(p);
 }
