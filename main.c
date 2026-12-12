@@ -1,4 +1,5 @@
 #include <raylib.h>
+#include <math.h>     /* sinf, cosf, sqrtf, fabsf, fminf */
 
 /* Ventana */
 #define ANCHO 800
@@ -12,6 +13,20 @@
 #define MAX_DISPAROS 10
 #define DISPARO_VEL  8
 
+#define MAX_ENEMIGOS  8
+#define ENEMIGO_ANCHO 30
+#define ENEMIGO_ALTO  20
+#define ENEMIGO_VEL   2
+#define HUECO_ENEMIGOS 10
+#define ANCHO_FILA     (MAX_ENEMIGOS * ENEMIGO_ANCHO + (MAX_ENEMIGOS - 1) * HUECO_ENEMIGOS)
+#define MARGEN_FILA    ((ANCHO - ANCHO_FILA) / 2)
+
+typedef struct
+{
+    float x, y;
+    bool activo;
+} Enemigo;
+
 typedef struct
 {
     float x, y;
@@ -22,42 +37,8 @@ typedef struct
 {
     int naveX;
     Disparo disparos[MAX_DISPAROS];
+    Enemigo enemigos[MAX_ENEMIGOS];
 } Partida;
-
-/* Empieza una partida desde cero: primer nivel, vidas llenas, 0 puntos */
-void nuevaPartida(Partida *p)
-{
-    p->naveX = (ANCHO - NAVE_ANCHO) / 2;
-
-    for (int i = 0; i < MAX_DISPAROS; i++)
-    {
-        p->disparos[i].activo = false;
-        p->disparos[i].x = 0;
-        p->disparos[i].y = 0;
-    }
-}
-
-void dibujarJuego(const Partida *p)
-{
-    BeginDrawing();
-    ClearBackground(BLACK);
-    
-    DrawTriangle(
-    (Vector2){ p->naveX + NAVE_ANCHO / 2.0f, NAVE_Y },             /* punta (arriba)      */
-    (Vector2){ p->naveX,                     NAVE_Y + NAVE_ALTO }, /* abajo a la izquierda */
-    (Vector2){ p->naveX + NAVE_ANCHO,        NAVE_Y + NAVE_ALTO }, /* abajo a la derecha   */
-    SKYBLUE);
-
-    for (int i = 0; i < MAX_DISPAROS; i++)
-    {
-        if (p->disparos[i].activo)
-        {
-            DrawCircle(p->disparos[i].x, p->disparos[i].y, 3, RED);
-        }
-    }
-
-    EndDrawing();
-}
 
 static void moverNave(Partida *p)
 {
@@ -105,12 +86,81 @@ static void moverDisparos(Partida *p)
     }
 }
 
-void actualizarJuego(Partida *p)
+static void crearOleada(Partida *p)
+{
+    for (int i = 0; i < MAX_ENEMIGOS; i++)
+    {
+        p->enemigos[i].activo = true;
+        p->enemigos[i].x = (i * (ENEMIGO_ANCHO + HUECO_ENEMIGOS)) + MARGEN_FILA;
+        p->enemigos[i].y = 50;  /* fila única, a 50 píxeles del borde superior */
+    }
+}
+
+static void moverEnemigos(Partida *p)
+{
+    for (int i = 0; i < MAX_ENEMIGOS; i++)
+    {
+        if (p->enemigos[i].activo)
+        {
+            p->enemigos[i].y += ENEMIGO_VEL;
+
+            if (p->enemigos[i].y > ALTO)
+                p->enemigos[i].y = -ENEMIGO_ALTO;
+        }
+    }
+}
+
+static void actualizarJuego(Partida *p)
 {
     moverNave(p);
     disparar(p);
     moverDisparos(p);
-}   
+    moverEnemigos(p);
+}
+
+void dibujarJuego(const Partida *p)
+{
+    BeginDrawing();
+    ClearBackground(BLACK);
+    
+    DrawTriangle(
+    (Vector2){ p->naveX + NAVE_ANCHO / 2.0f, NAVE_Y },             /* punta (arriba)      */
+    (Vector2){ p->naveX,                     NAVE_Y + NAVE_ALTO }, /* abajo a la izquierda */
+    (Vector2){ p->naveX + NAVE_ANCHO,        NAVE_Y + NAVE_ALTO }, /* abajo a la derecha   */
+    SKYBLUE);
+
+    for (int i = 0; i < MAX_DISPAROS; i++)
+    {
+        if (p->disparos[i].activo)
+        {
+            DrawCircle(p->disparos[i].x, p->disparos[i].y, 3, RED);
+        }
+    }
+
+    for (int i = 0; i < MAX_ENEMIGOS; i++)
+    {
+        if (p->enemigos[i].activo)
+        {
+            DrawRectangle((int)p->enemigos[i].x, (int)p->enemigos[i].y, ENEMIGO_ANCHO, ENEMIGO_ALTO, GREEN);
+        }
+    }
+
+    EndDrawing();
+}
+
+void nuevaPartida(Partida *p)
+{
+    p->naveX = (ANCHO - NAVE_ANCHO) / 2;
+
+    for (int i = 0; i < MAX_DISPAROS; i++)
+    {
+        p->disparos[i].activo = false;
+        p->disparos[i].x = 0;
+        p->disparos[i].y = 0;
+    }
+
+    crearOleada(p);
+}
 
 int main(void)
 {
