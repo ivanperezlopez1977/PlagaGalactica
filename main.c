@@ -41,6 +41,7 @@ typedef struct
 typedef struct
 {
     int naveX;
+    int naveY;
     Disparo disparos[MAX_DISPAROS];
     Enemigo enemigos[MAX_ENEMIGOS];
     Disparo bombas[MAX_BOMBAS];
@@ -80,6 +81,48 @@ static void disparar(Partida *p)
     }
 }
 
+static void soltarBombas(Partida *p)
+{
+    for (int i = 0; i < MAX_ENEMIGOS; i++)
+    {
+        if (!p->enemigos[i].activo)
+            continue;
+
+        if (GetRandomValue(1, 200) != 1)
+            continue;               /* este fotograma, este enemigo no dispara */
+
+        /* Buscar una bomba libre en p->bombas y colocarla
+           en el centro de la parte de abajo del enemigo:
+             x = enemigo.x + ENEMIGO_ANCHO / 2
+             y = enemigo.y + ENEMIGO_ALTO              */
+        for (int j = 0; j < MAX_BOMBAS; j++)
+        {
+            if (!p->bombas[j].activo)
+            {
+                p->bombas[j].activo = true;
+                p->bombas[j].x = p->enemigos[i].x + ENEMIGO_ANCHO / 2;
+                p->bombas[j].y = p->enemigos[i].y + ENEMIGO_ALTO;
+                break;  /* ya hemos colocado la bomba, no hace falta seguir buscando */
+            }
+        }
+    }
+}
+
+static void moverBombas(Partida *p)
+{
+    for (int i = 0; i < MAX_BOMBAS; i++)
+    {
+        if (p->bombas[i].activo)
+        {
+            p->bombas[i].y += BOMBA_VEL;
+
+            /* Desactiva la bomba si sale de la pantalla */
+            if (p->bombas[i].y > ALTO)
+                p->bombas[i].activo = false;
+        }
+    }
+}
+
 static void moverDisparos(Partida *p)
 {
     for (int i = 0; i < MAX_DISPAROS; i++)
@@ -115,6 +158,24 @@ static void moverEnemigos(Partida *p)
 
             if (p->enemigos[i].y > ALTO)
                 p->enemigos[i].y = -ENEMIGO_ALTO;
+        }
+    }
+}
+
+static void comprobarImpactos(Partida *p)
+{
+    for (int i = 0; i < MAX_BOMBAS; i++)
+    {
+        if (!p->bombas[i].activo)
+            continue;
+
+        if (p->bombas[i].x >= p->naveX &&
+            p->bombas[i].x <= p->naveX + NAVE_ANCHO &&
+            p->bombas[i].y >= p->naveY &&
+            p->bombas[i].y <= p->naveY + NAVE_ALTO)
+        {
+            p->bombas[i].activo = false;
+            p->vidas--;
         }
     }
 }
@@ -161,9 +222,12 @@ static void actualizarJuego(Partida *p)
 {
     moverNave(p);
     disparar(p);
+    soltarBombas(p);
     moverDisparos(p);
+    moverBombas(p);
     moverEnemigos(p);
     comprobarColisiones(p);
+    comprobarImpactos(p);
 
     if (!quedanEnemigos(p))
     {
@@ -177,9 +241,9 @@ void dibujarJuego(const Partida *p)
     ClearBackground(BLACK);
     
     DrawTriangle(
-    (Vector2){ p->naveX + NAVE_ANCHO / 2.0f, NAVE_Y },             /* punta (arriba)      */
-    (Vector2){ p->naveX,                     NAVE_Y + NAVE_ALTO }, /* abajo a la izquierda */
-    (Vector2){ p->naveX + NAVE_ANCHO,        NAVE_Y + NAVE_ALTO }, /* abajo a la derecha   */
+    (Vector2){ p->naveX + NAVE_ANCHO / 2.0f, p->naveY },             /* punta (arriba)      */
+    (Vector2){ p->naveX,                     p->naveY + NAVE_ALTO }, /* abajo a la izquierda */
+    (Vector2){ p->naveX + NAVE_ANCHO,        p->naveY + NAVE_ALTO }, /* abajo a la derecha   */
     SKYBLUE);
 
     for (int i = 0; i < MAX_DISPAROS; i++)
@@ -187,6 +251,14 @@ void dibujarJuego(const Partida *p)
         if (p->disparos[i].activo)
         {
             DrawCircle(p->disparos[i].x, p->disparos[i].y, 3, RED);
+        }
+    }
+
+    for (int i = 0; i < MAX_BOMBAS; i++)
+    {
+        if (p->bombas[i].activo)
+        {
+            DrawCircle(p->bombas[i].x, p->bombas[i].y, 3, YELLOW);
         }
     }
 
@@ -208,12 +280,20 @@ void dibujarJuego(const Partida *p)
 void nuevaPartida(Partida *p)
 {
     p->naveX = (ANCHO - NAVE_ANCHO) / 2;
+    p->naveY = ALTO - NAVE_ALTO - 10;
 
     for (int i = 0; i < MAX_DISPAROS; i++)
     {
         p->disparos[i].activo = false;
         p->disparos[i].x = 0;
         p->disparos[i].y = 0;
+    }
+
+    for(int i =0; i< MAX_BOMBAS; i++)
+    {
+        p->bombas[i].activo = false;
+        p->bombas[i].x = 0;
+        p->bombas[i].y = 0;
     }
 
     p->nivel = 0;
